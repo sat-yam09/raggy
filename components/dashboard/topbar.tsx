@@ -30,7 +30,7 @@ export function Topbar() {
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          <Button size="sm" nativeButton={false} render={<Link href="/dashboard/chatbots" />} data-icon="inline-start">
+          <Button size="sm" nativeButton={false} render={<Link href="/dashboard/chatbots/new" />} data-icon="inline-start">
             <Plus />
             New chatbot
           </Button>

@@ -6,7 +6,6 @@ import { useRouter, useParams } from "next/navigation"
 import {
   ArrowLeft,
   Bot,
-  User,
   Star,
   Clock,
   Zap,
@@ -16,7 +15,6 @@ import {
   Download,
   BookOpen,
   ChevronDown,
-  ExternalLink,
   ThumbsUp,
   ThumbsDown,
   XCircle,

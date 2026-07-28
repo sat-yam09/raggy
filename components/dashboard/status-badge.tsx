@@ -16,6 +16,8 @@ const map: Record<
   invited: { variant: 'warning', label: 'Invited' },
   draft: { variant: 'muted', label: 'Draft' },
   failed: { variant: 'destructive', label: 'Failed' },
+  staging: { variant: 'warning', label: 'Staging' },
+  archived: { variant: 'muted', label: 'Archived' },
 }
 
 export function StatusBadge({ status }: { status: string }) {

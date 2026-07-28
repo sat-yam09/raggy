@@ -9,8 +9,6 @@ import {
   AlertCircle,
   Zap,
   FileText,
-  Building2,
-  Crown,
 } from "lucide-react"
 import { PageHeader } from "@/components/dashboard/page-header"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"

@@ -11,7 +11,6 @@ import {
   ArrowUpRight,
   Flag,
   CheckCircle,
-  User,
   XCircle,
   ExternalLink,
 } from "lucide-react"
