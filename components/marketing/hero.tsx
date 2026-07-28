@@ -29,11 +29,11 @@ export function Hero() {
             hallucinations.
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <Button size="lg" render={<Link href="/signup" />} data-icon="inline-end">
+            <Button size="lg" nativeButton={false} render={<Link href="/signup" />} data-icon="inline-end">
               Start building free
               <ArrowRight />
             </Button>
-            <Button size="lg" variant="outline" render={<Link href="/login" />}>
+            <Button size="lg" variant="outline" nativeButton={false} render={<Link href="/login" />}>
               Live demo
             </Button>
           </div>

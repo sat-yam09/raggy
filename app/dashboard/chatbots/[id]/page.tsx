@@ -44,7 +44,7 @@ export default function ChatbotSettingsPage() {
     return (
       <div className="space-y-6">
         <PageHeader title="Chatbot not found" description="This chatbot doesn't exist." />
-        <Button render={<Link href="/dashboard/chatbots" />}>
+        <Button nativeButton={false} render={<Link href="/dashboard/chatbots" />}>
           <ArrowLeft className="size-4" />
           Back to chatbots
         </Button>
@@ -67,7 +67,7 @@ export default function ChatbotSettingsPage() {
         description={bot.description}
       >
         <StatusBadge status={status} />
-        <Button render={<Link href="/dashboard/chatbots" />}>
+        <Button nativeButton={false} render={<Link href="/dashboard/chatbots" />}>
           <ArrowLeft className="size-4" />
           Back
         </Button>
@@ -248,7 +248,7 @@ export default function ChatbotSettingsPage() {
       </Tabs>
 
       <div className="flex items-center justify-end gap-3 border-t border-border pt-6">
-        <Button variant="ghost" render={<Link href="/dashboard/chatbots" />}>Cancel</Button>
+        <Button variant="ghost" nativeButton={false} render={<Link href="/dashboard/chatbots" />}>Cancel</Button>
         <Button>
           <Save className="size-4" />
           Save Changes

@@ -106,7 +106,7 @@ export default function ConversationDetailPage() {
           title="Conversation not found"
           description="The conversation you're looking for doesn't exist or has been removed."
           action={
-            <Button render={<Link href="/dashboard/conversations" />}>
+            <Button nativeButton={false} render={<Link href="/dashboard/conversations" />}>
               <ArrowLeft className="size-4" />
               Back to conversations
             </Button>
@@ -129,7 +129,7 @@ export default function ConversationDetailPage() {
       <PageHeader
         title={conversation.id}
         action={
-          <Button variant="outline" render={<Link href="/dashboard/conversations" />}>
+          <Button variant="outline" nativeButton={false} render={<Link href="/dashboard/conversations" />}>
             <ArrowLeft className="size-4" />
             Back
           </Button>

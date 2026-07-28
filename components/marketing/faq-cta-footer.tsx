@@ -85,6 +85,7 @@ export function CTA() {
           <Button
             size="lg"
             variant="secondary"
+            nativeButton={false}
             render={<Link href="/signup" />}
             data-icon="inline-end"
           >

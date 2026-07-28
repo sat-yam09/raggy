@@ -24,7 +24,7 @@ export default function ChatbotsPage() {
         title="Chatbots"
         description="Create and manage the AI assistants trained on your knowledge."
         action={
-          <Button render={<Link href="/dashboard/chatbots/new" />}>
+          <Button nativeButton={false} render={<Link href="/dashboard/chatbots/new" />}>
             <Plus className="size-4" />
             New chatbot
           </Button>

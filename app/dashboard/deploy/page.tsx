@@ -5,7 +5,7 @@ import {
   Rocket,
   Globe,
   Code,
-  Npm,
+  Package,
   Webhook,
   Copy,
   Check,
@@ -223,7 +223,7 @@ export default function DeployPage() {
               <CardHeader>
                 <div className="flex items-center gap-2">
                   <div className="flex size-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-                    <Npm className="size-4" />
+                    <Package className="size-4" />
                   </div>
                   <CardTitle className="text-sm">NPM Installation</CardTitle>
                 </div>

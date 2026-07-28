@@ -117,6 +117,7 @@ export function Pricing() {
               <Button
                 className="mt-5 w-full"
                 variant={plan.highlight ? 'default' : 'outline'}
+                nativeButton={false}
                 render={<Link href="/signup" />}
               >
                 {plan.cta}

@@ -16,7 +16,7 @@ export default function DashboardPage() {
         title="Welcome back, Alex"
         description="Here's what's happening with your AI chatbots today."
         action={
-          <Button render={<Link href="/dashboard/chatbots/new" />}>
+          <Button nativeButton={false} render={<Link href="/dashboard/chatbots/new" />}>
             <Plus className="size-4" />
             New chatbot
           </Button>
@@ -67,7 +67,7 @@ export default function DashboardPage() {
                 <StatusBadge status={bot.status} />
               </div>
             ))}
-            <Button variant="outline" className="w-full" render={<Link href="/dashboard/chatbots" />}>
+            <Button variant="outline" className="w-full" nativeButton={false} render={<Link href="/dashboard/chatbots" />}>
               View all chatbots
               <ArrowRight className="size-4" />
             </Button>
@@ -81,7 +81,7 @@ export default function DashboardPage() {
             <CardTitle>Recent conversations</CardTitle>
             <CardDescription>Latest interactions from your users</CardDescription>
           </div>
-          <Button variant="ghost" size="sm" render={<Link href="/dashboard/conversations" />}>
+          <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/dashboard/conversations" />}>
             View all
             <ArrowRight className="size-4" />
           </Button>
