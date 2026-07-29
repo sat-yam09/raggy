@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import {
   Rocket,
   Globe,
@@ -22,14 +22,38 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table"
 import { StatusBadge } from "@/components/dashboard/status-badge"
 import { CodeBlock } from "@/components/dashboard/code-block"
-import { deploymentVersions, chatbots } from "@/lib/data"
 import { cn } from "@/lib/utils"
 
-const currentBot = chatbots[0]
+const pipelineSteps = [
+  { label: "Draft", done: true },
+  { label: "Staging", done: true },
+  { label: "Published", done: true, current: true },
+]
 
-const jsSnippet = `<script src="https://cdn.raggy.ai/widget.js" data-bot="${currentBot.id}"></script>`
+export default function DeployPage() {
+  const [publishing, setPublishing] = useState(false)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [baseUrl, setBaseUrl] = useState("")
+  const [deploymentVersions, setDeploymentVersions] = useState<
+    { version: string; date: string; status: string; author: string }[]
+  >([])
+  const [chatbots, setChatbots] = useState<{ id: string; name: string }[]>([])
 
-const reactSnippet = `import { RaggyWidget } from '@raggy/react'
+  useEffect(() => {
+    setBaseUrl(window.location.origin)
+    fetch("/api/deployments")
+      .then((r) => r.json())
+      .then((data) => setDeploymentVersions(data.deploymentVersions ?? data ?? []))
+    fetch("/api/chatbots")
+      .then((r) => r.json())
+      .then((data) => setChatbots(data.chatbots ?? data ?? []))
+  }, [])
+
+  const currentBot = chatbots[0] ?? { id: "support-assistant" }
+
+  const jsSnippet = `<script src="${baseUrl}/embed.js" data-chatbot-id="${currentBot.id}"></script>`
+
+  const reactSnippet = `import { RaggyWidget } from '@raggy/react'
 
 <RaggyWidget
   botId="${currentBot.id}"
@@ -37,18 +61,17 @@ const reactSnippet = `import { RaggyWidget } from '@raggy/react'
   position="bottom-right"
 />`
 
-const npmInstall = `npm install @raggy/react`
+  const npmInstall = `npm install @raggy/react`
 
-const curlExample = `curl -X POST https://api.raggy.ai/v1/chat \\
-  -H "Authorization: Bearer rg_prod_•••••••••••••k9x2" \\
+  const curlExample = `curl -X POST ${baseUrl}/api/public/chat \\
   -H "Content-Type: application/json" \\
   -d '{
-    "bot_id": "${currentBot.id}",
+    "chatbotId": "${currentBot.id}",
     "message": "How do I reset my API key?",
     "conversation_id": "optional-conv-id"
   }'`
 
-const webhookPayload = `{
+  const webhookPayload = `{
   "event": "conversation.created",
   "timestamp": "2026-04-12T14:30:00Z",
   "data": {
@@ -63,25 +86,25 @@ const webhookPayload = `{
   }
 }`
 
-const pipelineSteps = [
-  { label: "Draft", done: true },
-  { label: "Staging", done: true },
-  { label: "Published", done: true, current: true },
-]
-
-export default function DeployPage() {
-  const [publishing, setPublishing] = useState(false)
-  const [copiedId, setCopiedId] = useState<string | null>(null)
-
   const handleCopy = (id: string, text: string) => {
     navigator.clipboard.writeText(text)
     setCopiedId(id)
     setTimeout(() => setCopiedId(null), 2000)
   }
 
-  const handlePublish = () => {
+  const handlePublish = async () => {
     setPublishing(true)
-    setTimeout(() => setPublishing(false), 2000)
+    try {
+      await fetch("/api/deployments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chatbotId: currentBot.id }),
+      })
+      const data = await fetch("/api/deployments").then((r) => r.json())
+      setDeploymentVersions(data.deploymentVersions ?? data ?? [])
+    } finally {
+      setPublishing(false)
+    }
   }
 
   return (

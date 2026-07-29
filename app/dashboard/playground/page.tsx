@@ -27,7 +27,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
 import { Progress } from "@/components/ui/progress"
-import { chatbots } from "@/lib/data"
 import { cn } from "@/lib/utils"
 
 type Message = {
@@ -38,45 +37,13 @@ type Message = {
   timestamp: string
 }
 
-const mockResponses: { content: string; sources: { title: string; snippet: string; relevance: number }[] }[] = [
-  {
-    content:
-      "We offer three pricing tiers:\n\n- **Free**: 100 messages/mo, 1 chatbot\n- **Pro** ($49/mo): Unlimited messages, 10 chatbots, priority support\n- **Enterprise** (custom): Custom limits, dedicated support, SLA\n\nWould you like a detailed feature comparison?",
-    sources: [
-      { title: "Pricing Details", snippet: "Raggy offers Free, Pro ($49/mo), and Enterprise plans...", relevance: 0.95 },
-      { title: "Plan Comparison", snippet: "Compare features across all pricing tiers including message limits...", relevance: 0.82 },
-    ],
-  },
-  {
-    content:
-      "You can set up your chatbot in just a few steps:\n\n1. **Create a new chatbot** from the dashboard\n2. **Upload your knowledge base** — documents, URLs, or text\n3. **Configure settings** like model, tone, and system prompt\n4. **Test in the playground** to fine-tune responses\n5. **Deploy** to your website or app with a single embed snippet\n\nThe entire process typically takes under 10 minutes.",
-    sources: [
-      { title: "Getting Started Guide", snippet: "Follow these steps to create your first AI-powered chatbot...", relevance: 0.91 },
-    ],
-  },
-  {
-    content:
-      "Raggy supports multiple AI models:\n\n- **GPT-4o mini** — Fast, cost-effective for most use cases\n- **Claude 3.5 Sonnet** — Excellent for nuanced, detailed responses\n- **Gemini 1.5 Pro** — Great multilingual support\n- **Llama 3.1 70B** — Open-source option for self-hosted deployments\n\nYou can switch models per chatbot from the Settings tab.",
-    sources: [
-      { title: "Model Reference", snippet: "Raggy integrates with leading LLM providers for optimal performance...", relevance: 0.88 },
-      { title: "Configuration Guide", snippet: "Each chatbot can be configured with a different model and parameters...", relevance: 0.79 },
-    ],
-  },
-  {
-    content:
-      "Our knowledge base supports the following document formats:\n\n- **Markdown** (.md) — Best for structured content\n- **PDF** (.pdf) — Full text extraction with chunking\n- **Word** (.docx) — Automatic paragraph splitting\n- **Plain text** (.txt) — Simple text ingestion\n- **Websites** — URL crawling with sitemap support\n\nDocuments are automatically chunked and embedded for optimal retrieval.",
-    sources: [
-      { title: "Supported Formats", snippet: "Upload documents in Markdown, PDF, Word, or plain text format...", relevance: 0.93 },
-    ],
-  },
-  {
-    content:
-      "Yes, Raggy provides real-time analytics including:\n\n- **Conversation volume** and trends over time\n- **Resolution rate** and user satisfaction scores\n- **Token usage** and cost breakdown by model\n- **Top cited documents** and knowledge gaps\n- **Unanswered questions** to identify missing knowledge\n\nAll analytics are available on the Analytics dashboard.",
-    sources: [
-      { title: "Analytics Overview", snippet: "Monitor chatbot performance with detailed metrics and visualizations...", relevance: 0.87 },
-    ],
-  },
-]
+type Chatbot = {
+  id: string
+  name: string
+  description: string
+  model: string
+  systemPrompt?: string
+}
 
 function parseMarkdown(text: string) {
   const parts = text.split(/(\*\*[^*]+\*\*)/g)
@@ -93,7 +60,7 @@ function parseMarkdown(text: string) {
 }
 
 export default function PlaygroundPage() {
-  const [selectedBot, setSelectedBot] = useState("support-assistant")
+  const [selectedBot, setSelectedBot] = useState("")
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "p-1",
@@ -119,11 +86,21 @@ export default function PlaygroundPage() {
   const [temperature, setTemperature] = useState(0.7)
   const [maxTokens, setMaxTokens] = useState(1024)
   const [streaming, setStreaming] = useState(true)
+  const [chatbots, setChatbots] = useState<Chatbot[]>([])
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const responseIndex = useRef(0)
 
-  const currentBot = chatbots.find((b) => b.id === selectedBot) ?? chatbots[0]
+  useEffect(() => {
+    fetch("/api/chatbots")
+      .then((r) => r.json())
+      .then((data) => {
+        const bots = data.chatbots ?? data ?? []
+        setChatbots(bots)
+        if (bots.length > 0) setSelectedBot(bots[0].id)
+      })
+  }, [])
+
+  const currentBot = chatbots.find((b) => b.id === selectedBot) ?? chatbots[0] ?? { id: "", name: "Select a chatbot", description: "", model: "GPT-4o mini", systemPrompt: "" }
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
@@ -134,9 +111,9 @@ export default function PlaygroundPage() {
     return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`
   }
 
-  const handleSend = () => {
+  const handleSend = async () => {
     const trimmed = input.trim()
-    if (!trimmed || isTyping) return
+    if (!trimmed || isTyping || !selectedBot) return
 
     const userMsg: Message = {
       id: `msg-${Date.now()}`,
@@ -149,20 +126,34 @@ export default function PlaygroundPage() {
     setInput("")
     setIsTyping(true)
 
-    const mock = mockResponses[responseIndex.current % mockResponses.length]
-    responseIndex.current++
-
-    setTimeout(() => {
-      const assistantMsg: Message = {
-        id: `msg-${Date.now()}`,
-        role: "assistant",
-        content: mock.content,
-        timestamp: getTime(),
-        sources: mock.sources,
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chatbotId: selectedBot, message: trimmed }),
+      })
+      const data = await res.json()
+      if (!res.ok || data.error) {
+        setMessages((prev) => [...prev, { id: `msg-${Date.now()}`, role: "assistant", content: `⚠️ Error: ${data.error ?? `Server returned ${res.status}`}`, timestamp: getTime() }])
+      } else {
+        const assistantMsg: Message = {
+          id: `msg-${Date.now()}`,
+          role: "assistant",
+          content: data.answer ?? "No response",
+          timestamp: getTime(),
+          sources: data.sources?.map((s: { content: string; score: number }) => ({
+            title: "Chunk",
+            snippet: s.content?.slice(0, 200) ?? "",
+            relevance: s.score ?? 0,
+          })) ?? [],
+        }
+        setMessages((prev) => [...prev, assistantMsg])
       }
-      setMessages((prev) => [...prev, assistantMsg])
-      setIsTyping(false)
-    }, 1000)
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : "Network error"
+      setMessages((prev) => [...prev, { id: `msg-${Date.now()}`, role: "assistant", content: `⚠️ ${errMsg}`, timestamp: getTime() }])
+    }
+    setIsTyping(false)
   }
 
   const handleCopy = (id: string, text: string) => {
@@ -180,7 +171,6 @@ export default function PlaygroundPage() {
   const clearChat = () => {
     setMessages([])
     setIsTyping(false)
-    responseIndex.current = 0
   }
 
   const latestAssistantSources = [...messages]

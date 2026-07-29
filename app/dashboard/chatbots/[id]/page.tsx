@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter, useParams } from 'next/navigation'
-import { Save, Trash2, Copy, Archive, ArrowLeft } from 'lucide-react'
+import { Save, Trash2, Copy, Archive, ArrowLeft, Loader2 } from 'lucide-react'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { Breadcrumbs } from '@/components/dashboard/breadcrumbs'
 import { StatusBadge } from '@/components/dashboard/status-badge'
@@ -17,28 +17,87 @@ import { Select } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Separator } from '@/components/ui/separator'
-import { chatbots } from '@/lib/data'
+import type { Chatbot } from '@/lib/types'
 
 export default function ChatbotSettingsPage() {
   const router = useRouter()
   const params = useParams()
   const id = params.id as string
-  const bot = chatbots.find((b) => b.id === id)
+  const [bot, setBot] = useState<Chatbot | null>(null)
+  const [loading, setLoading] = useState(true)
 
-  const [name, setName] = useState(bot?.name ?? '')
-  const [description, setDescription] = useState(bot?.description ?? '')
-  const [language, setLanguage] = useState(bot?.defaultLanguage ?? 'English')
-  const [timezone, setTimezone] = useState(bot?.timezone ?? 'UTC')
-  const [status, setStatus] = useState(bot?.status ?? 'draft')
-  const [systemPrompt, setSystemPrompt] = useState(bot?.systemPrompt ?? '')
-  const [responseTone, setResponseTone] = useState(bot?.responseTone ?? 'Professional')
-  const [maxTokens, setMaxTokens] = useState(bot?.maxTokens ?? 1024)
-  const [citationEnabled, setCitationEnabled] = useState(bot?.citationEnabled ?? true)
-  const [confidenceThreshold, setConfidenceThreshold] = useState(bot?.confidenceThreshold ?? 0.7)
-  const [fallbackBehavior, setFallbackBehavior] = useState(bot?.fallbackBehavior ?? 'Escalate to human support')
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [language, setLanguage] = useState('English')
+  const [timezone, setTimezone] = useState('UTC')
+  const [status, setStatus] = useState<'draft' | 'staging' | 'published' | 'archived'>('draft')
+  const [systemPrompt, setSystemPrompt] = useState('')
+  const [responseTone, setResponseTone] = useState('Professional')
+  const [maxTokens, setMaxTokens] = useState(1024)
+  const [citationEnabled, setCitationEnabled] = useState(true)
+  const [confidenceThreshold, setConfidenceThreshold] = useState(0.7)
+  const [fallbackBehavior, setFallbackBehavior] = useState('Escalate to human support')
 
+  useEffect(() => {
+    fetch(`/api/chatbots/${id}`)
+      .then((res) => res.json())
+      .then((data) => {
+        setBot(data)
+        setName(data.name ?? '')
+        setDescription(data.description ?? '')
+        setLanguage(data.defaultLanguage ?? 'English')
+        setTimezone(data.timezone ?? 'UTC')
+        setStatus(data.status ?? 'draft')
+        setSystemPrompt(data.systemPrompt ?? '')
+        setResponseTone(data.responseTone ?? 'Professional')
+        setMaxTokens(data.maxTokens ?? 1024)
+        setCitationEnabled(data.citationEnabled ?? true)
+        setConfidenceThreshold(data.confidenceThreshold ?? 0.7)
+        setFallbackBehavior(data.fallbackBehavior ?? 'Escalate to human support')
+        setLoading(false)
+      })
+      .catch(() => setLoading(false))
+  }, [id])
+
+  const [saving, setSaving] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [archiveOpen, setArchiveOpen] = useState(false)
+
+  async function handleSave() {
+    setSaving(true)
+    try {
+      await fetch(`/api/chatbots/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, description, status, systemPrompt, responseTone, maxTokens, citationEnabled, confidenceThreshold, fallbackBehavior, defaultLanguage: language, timezone }),
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleDelete() {
+    await fetch(`/api/chatbots/${id}`, { method: "DELETE" })
+    router.push("/dashboard/chatbots")
+  }
+
+  async function handleArchive() {
+    await fetch(`/api/chatbots/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "archived" }),
+    })
+    setArchiveOpen(false)
+    setStatus("archived")
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Loading..." description="Loading chatbot settings..." />
+      </div>
+    )
+  }
 
   if (!bot) {
     return (
@@ -249,9 +308,9 @@ export default function ChatbotSettingsPage() {
 
       <div className="flex items-center justify-end gap-3 border-t border-border pt-6">
         <Button variant="ghost" nativeButton={false} render={<Link href="/dashboard/chatbots" />}>Cancel</Button>
-        <Button>
-          <Save className="size-4" />
-          Save Changes
+        <Button onClick={handleSave} disabled={saving}>
+          {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+          {saving ? "Saving..." : "Save Changes"}
         </Button>
       </div>
 
@@ -262,7 +321,7 @@ export default function ChatbotSettingsPage() {
         description={`Are you sure you want to delete "${bot.name}"? This action cannot be undone.`}
         confirmLabel="Delete"
         destructive
-        onConfirm={() => router.push('/dashboard/chatbots')}
+        onConfirm={handleDelete}
       />
       <ConfirmDialog
         open={archiveOpen}
@@ -270,7 +329,7 @@ export default function ChatbotSettingsPage() {
         title="Archive chatbot"
         description={`Archive "${bot.name}"? It will be hidden from your dashboard but can be restored later.`}
         confirmLabel="Archive"
-        onConfirm={() => {}}
+        onConfirm={handleArchive}
       />
     </div>
   )

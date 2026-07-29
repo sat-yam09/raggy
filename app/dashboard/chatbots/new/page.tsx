@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Upload, Cpu, Rocket, Check, ArrowRight } from "lucide-react"
+import { ArrowLeft, Upload, Cpu, Rocket, Check, ArrowRight, Loader2 } from "lucide-react"
 import { Breadcrumbs } from "@/components/dashboard/breadcrumbs"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -25,13 +25,34 @@ export default function NewChatbotPage() {
   const [step, setStep] = useState(0)
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
-  const [model, setModel] = useState("GPT-4o mini")
+  const [model, setModel] = useState("Gemini 2.0 Flash")
   const [tone, setTone] = useState("Professional")
   const [systemPrompt, setSystemPrompt] = useState("")
-  const [hasFiles, setHasFiles] = useState(false)
+  const [files, setFiles] = useState<File[]>([])
+  const [creating, setCreating] = useState(false)
 
-  function handleCreate() {
-    router.push("/dashboard/chatbots")
+  async function handleCreate() {
+    if (!name.trim()) return
+    setCreating(true)
+    try {
+      const res = await fetch("/api/chatbots", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, description, model, responseTone: tone, systemPrompt, status: "published" }),
+      })
+      const { id: chatbotId } = await res.json()
+      for (const file of files) {
+        const text = await file.text()
+        await fetch("/api/knowledge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chatbotId, name: file.name, content: text, type: "text", size: file.size }),
+        })
+      }
+      router.push(`/dashboard/chatbots/${chatbotId}`)
+    } catch {
+      setCreating(false)
+    }
   }
 
   return (
@@ -119,7 +140,7 @@ export default function NewChatbotPage() {
               <p className="text-xs text-muted-foreground">
                 Add documents, PDFs, or text. Raggy will extract and index them automatically.
               </p>
-              <FileUpload onFiles={(files) => setHasFiles(files.length > 0)} />
+              <FileUpload onFiles={(f) => setFiles(f)} />
             </div>
           </CardContent>
         </Card>
@@ -136,11 +157,12 @@ export default function NewChatbotPage() {
               <div className="grid gap-2">
                 <Label htmlFor="bot-model">AI Model</Label>
                 <Select id="bot-model" value={model} onChange={(e) => setModel(e.target.value)}>
-                  <option value="GPT-4o mini">GPT-4o mini</option>
-                  <option value="GPT-4o">GPT-4o</option>
-                  <option value="Claude 3.5 Sonnet">Claude 3.5 Sonnet</option>
+                  <option value="Gemini 2.0 Flash">Gemini 2.0 Flash (Recommended)</option>
                   <option value="Gemini 1.5 Pro">Gemini 1.5 Pro</option>
-                  <option value="Llama 3.1 70B">Llama 3.1 70B</option>
+                  <option value="Gemini 1.5 Flash">Gemini 1.5 Flash</option>
+                  <option value="GPT-4o mini">GPT-4o mini (Alias)</option>
+                  <option value="GPT-4o">GPT-4o (Alias)</option>
+                  <option value="Claude 3.5 Sonnet">Claude 3.5 Sonnet (Alias)</option>
                 </Select>
               </div>
               <div className="grid gap-2">
@@ -193,7 +215,7 @@ export default function NewChatbotPage() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Knowledge files</span>
-                <span className="text-sm font-medium">{hasFiles ? "Uploaded" : "None"}</span>
+                <span className="text-sm font-medium">{files.length > 0 ? `${files.length} file(s)` : "None"}</span>
               </div>
             </div>
             <p className="text-sm text-muted-foreground">
@@ -222,9 +244,9 @@ export default function NewChatbotPage() {
             <ArrowRight className="size-4" />
           </Button>
         ) : (
-          <Button onClick={handleCreate}>
-            <Rocket className="size-4" />
-            Create Chatbot
+          <Button onClick={handleCreate} disabled={creating}>
+            {creating ? <Loader2 className="size-4 animate-spin" /> : <Rocket className="size-4" />}
+            {creating ? "Creating..." : "Create Chatbot"}
           </Button>
         )}
       </div>

@@ -15,34 +15,84 @@ function Dropdown({
   className?: string
 }) {
   const [open, setOpen] = React.useState(false)
-  const ref = React.useRef<HTMLDivElement>(null)
+  const triggerRef = React.useRef<HTMLDivElement>(null)
+  const menuRef = React.useRef<HTMLDivElement>(null)
+  const [coords, setCoords] = React.useState<{ top: number; left: number }>({ top: 0, left: 0 })
+
+  const updateCoords = React.useCallback(() => {
+    if (!triggerRef.current) return
+    const rect = triggerRef.current.getBoundingClientRect()
+    const menuWidth = 180
+    const left = align === 'end' 
+      ? Math.max(8, rect.right - menuWidth)
+      : Math.min(window.innerWidth - menuWidth - 8, rect.left)
+
+    setCoords({
+      top: rect.bottom + 4,
+      left: Math.max(8, left),
+    })
+  }, [align])
+
+  const toggle = React.useCallback((e: React.MouseEvent) => {
+    e.stopPropagation()
+    e.preventDefault()
+    setOpen((prev) => {
+      if (!prev) {
+        updateCoords()
+      }
+      return !prev
+    })
+  }, [updateCoords])
 
   React.useEffect(() => {
     if (!open) return
-    function onClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+
+    function handlePointerDown(e: MouseEvent) {
+      if (
+        triggerRef.current?.contains(e.target as Node) ||
+        menuRef.current?.contains(e.target as Node)
+      ) {
+        return
+      }
+      setOpen(false)
     }
-    function onKey(e: KeyboardEvent) {
+
+    function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') setOpen(false)
     }
-    document.addEventListener('mousedown', onClick)
-    document.addEventListener('keydown', onKey)
+
+    const timeout = setTimeout(() => {
+      document.addEventListener('pointerdown', handlePointerDown)
+      document.addEventListener('keydown', handleKeyDown)
+    }, 10)
+
     return () => {
-      document.removeEventListener('mousedown', onClick)
-      document.removeEventListener('keydown', onKey)
+      clearTimeout(timeout)
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
     }
   }, [open])
 
   return (
-    <div ref={ref} className="relative inline-block">
-      <div onClick={() => setOpen((o) => !o)}>{trigger}</div>
+    <div ref={triggerRef} className="relative inline-block">
+      <div onClick={toggle} className="cursor-pointer flex items-center justify-center">
+        {trigger}
+      </div>
       {open && (
         <div
-          role="menu"
-          onClick={() => setOpen(false)}
+          ref={menuRef}
+          style={{
+            position: 'fixed',
+            top: `${coords.top}px`,
+            left: `${coords.left}px`,
+            zIndex: 9999,
+          }}
+          onClick={(e) => {
+            e.stopPropagation()
+            setOpen(false)
+          }}
           className={cn(
-            'absolute z-50 mt-1 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md',
-            align === 'end' ? 'right-0' : 'left-0',
+            'min-w-[180px] rounded-xl border border-border bg-popover/95 p-1 text-popover-foreground shadow-xl backdrop-blur-md animate-in fade-in-50 zoom-in-95',
             className,
           )}
         >
@@ -56,21 +106,29 @@ function Dropdown({
 function DropdownItem({
   className,
   destructive,
+  onClick,
+  children,
   ...props
 }: React.ComponentProps<'button'> & { destructive?: boolean }) {
   return (
     <button
       type="button"
       role="menuitem"
+      onClick={(e) => {
+        e.stopPropagation()
+        onClick?.(e)
+      }}
       className={cn(
-        'flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors outline-none [&_svg]:size-4 [&_svg]:text-muted-foreground',
+        'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors outline-none cursor-pointer [&_svg]:size-4 [&_svg]:text-muted-foreground',
         destructive
           ? 'text-destructive hover:bg-destructive/10 [&_svg]:text-destructive'
-          : 'hover:bg-muted',
+          : 'hover:bg-accent hover:text-accent-foreground',
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+    </button>
   )
 }
 

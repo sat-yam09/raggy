@@ -1,14 +1,11 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import {
   CreditCard,
   Check,
   Download,
   ArrowUpRight,
-  AlertCircle,
-  Zap,
-  FileText,
 } from "lucide-react"
 import { PageHeader } from "@/components/dashboard/page-header"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -18,7 +15,6 @@ import { Separator } from "@/components/ui/separator"
 import { Progress } from "@/components/ui/progress"
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table"
 import { ConfirmDialog } from "@/components/dashboard/confirm-dialog"
-import { invoices } from "@/lib/data"
 import { cn } from "@/lib/utils"
 
 const plans = [
@@ -27,9 +23,9 @@ const plans = [
     price: "$0",
     period: "/month",
     features: [
-      "100 messages/mo",
-      "1 chatbot",
-      "5 documents",
+      "1,000 messages/mo",
+      "2 chatbots",
+      "10 documents",
       "Community support",
     ],
     current: false,
@@ -39,7 +35,7 @@ const plans = [
     price: "$49",
     period: "/month",
     features: [
-      "Unlimited messages",
+      "50,000 messages/mo",
       "10 chatbots",
       "Unlimited documents",
       "Priority support",
@@ -59,26 +55,56 @@ const plans = [
       "Dedicated support",
       "SLA guarantee",
       "Custom integrations",
-      "Audit logs",
     ],
     current: false,
   },
 ]
 
-const usage = [
-  { label: "Messages", used: 31240, total: 50000, unit: "" },
-  { label: "Chatbots", used: 4, total: 10, unit: "" },
-  { label: "Storage", used: 150.8, total: 1024, unit: "MB", totalUnit: "GB", isStorage: true },
-]
-
 export default function BillingPage() {
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [invoices, setInvoices] = useState<{ id: string; date: string; amount: number; status: string }[]>([])
+  const [usageStats, setUsageStats] = useState({
+    messages: 0,
+    chatbots: 0,
+    storageMB: 0,
+  })
+
+  useEffect(() => {
+    fetch("/api/billing/invoices")
+      .then((r) => r.json())
+      .then((data) => setInvoices(data.invoices ?? data ?? []))
+
+    Promise.all([
+      fetch("/api/chatbots").then((r) => r.json()),
+      fetch("/api/conversations").then((r) => r.json()),
+      fetch("/api/knowledge").then((r) => r.json()),
+    ]).then(([botData, convData, kData]) => {
+      const bots = Array.isArray(botData) ? botData : botData.chatbots ?? []
+      const convs = Array.isArray(convData) ? convData : convData.conversations ?? []
+      const docs = kData.documents ?? kData.knowledgeDocs ?? []
+
+      const totalSizeBytes = docs.reduce((acc: number, d: { size?: number }) => acc + (d.size || 0), 0)
+      const totalMessages = convs.reduce((acc: number, c: { messages?: number }) => acc + (c.messages || 1), 0)
+
+      setUsageStats({
+        messages: totalMessages,
+        chatbots: bots.length,
+        storageMB: parseFloat((totalSizeBytes / (1024 * 1024)).toFixed(2)),
+      })
+    })
+  }, [])
+
+  const usageItems = [
+    { label: "Messages", used: usageStats.messages, total: 50000, isStorage: false },
+    { label: "Chatbots", used: usageStats.chatbots, total: 10, isStorage: false },
+    { label: "Storage", used: usageStats.storageMB, total: 1024, isStorage: true },
+  ]
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Billing"
-        description="Manage your subscription and billing information."
+        title="Billing & Subscription"
+        description="Manage your subscription, workspace tier, and live usage."
       />
 
       <Card>
@@ -110,8 +136,8 @@ export default function BillingPage() {
       </Card>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        {usage.map((item) => {
-          const percent = Math.round((item.used / item.total) * 100)
+        {usageItems.map((item) => {
+          const percent = Math.min(100, Math.round((item.used / item.total) * 100))
           return (
             <Card key={item.label}>
               <CardContent className="space-y-3">
@@ -122,7 +148,7 @@ export default function BillingPage() {
                 <Progress value={percent} />
                 <p className="text-xs text-muted-foreground">
                   {item.isStorage
-                    ? `${item.used} MB / ${(item.total / 1024).toFixed(0)} GB`
+                    ? `${item.used} MB / 1 GB`
                     : `${item.used.toLocaleString()} / ${item.total.toLocaleString()}`}
                 </p>
               </CardContent>
@@ -205,7 +231,7 @@ export default function BillingPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium">Billing email</p>
-              <p className="text-sm text-muted-foreground">billing@acme.com</p>
+              <p className="text-sm text-muted-foreground">workspace@raggy.ai</p>
             </div>
             <Button variant="outline">Update Payment Method</Button>
           </div>
@@ -224,36 +250,40 @@ export default function BillingPage() {
           </Button>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Invoice</TableHead>
-                <TableHead>Date</TableHead>
-                <TableHead>Amount</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Download</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {invoices.map((invoice) => (
-                <TableRow key={invoice.id}>
-                  <TableCell className="font-medium">{invoice.id}</TableCell>
-                  <TableCell>{invoice.date}</TableCell>
-                  <TableCell>${invoice.amount.toFixed(2)}</TableCell>
-                  <TableCell>
-                    <Badge variant={invoice.status === "Paid" ? "success" : "secondary"}>
-                      {invoice.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="icon">
-                      <Download className="size-4" />
-                    </Button>
-                  </TableCell>
+          {invoices.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-4 text-center">No past invoices available.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Invoice</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Amount</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Download</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {invoices.map((invoice) => (
+                  <TableRow key={invoice.id}>
+                    <TableCell className="font-medium">{invoice.id}</TableCell>
+                    <TableCell>{invoice.date}</TableCell>
+                    <TableCell>${invoice.amount.toFixed(2)}</TableCell>
+                    <TableCell>
+                      <Badge variant={invoice.status === "Paid" ? "success" : "secondary"}>
+                        {invoice.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost" size="icon">
+                        <Download className="size-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
 
@@ -264,7 +294,7 @@ export default function BillingPage() {
         description="Are you sure you want to cancel your subscription? You will lose access to all Pro features at the end of your billing period."
         confirmLabel="Cancel Subscription"
         destructive
-        onConfirm={() => {}}
+        onConfirm={() => setCancelOpen(false)}
       />
     </div>
   )

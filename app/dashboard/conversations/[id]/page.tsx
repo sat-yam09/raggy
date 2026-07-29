@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import { useRouter, useParams } from "next/navigation"
 import {
@@ -28,7 +28,6 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { Avatar } from "@/components/ui/avatar"
-import { conversations, conversationMessages, chatbots } from "@/lib/data"
 import { cn } from "@/lib/utils"
 
 function parseMarkdown(text: string) {
@@ -68,10 +67,20 @@ export default function ConversationDetailPage() {
   const id = params.id as string
   const router = useRouter()
 
-  const conversation = conversations.find((c) => c.id === id)
-  const messages = conversation ? (conversationMessages[conversation.id] ?? []) : []
-  const bot = conversation?.botId ? chatbots.find((b) => b.id === conversation.botId) : null
   const [expandedSources, setExpandedSources] = useState<string[]>([])
+  const [conversation, setConversation] = useState<any>(null)
+  const [messages, setMessages] = useState<any[]>([])
+  const [bot, setBot] = useState<any>(null)
+
+  useEffect(() => {
+    fetch(`/api/conversations/${id}`)
+      .then((r) => r.json())
+      .then((data) => {
+        setConversation(data)
+        setMessages(data.messageDetails || [])
+        setBot(data.botName ? { name: data.botName, id: data.botId } : null)
+      })
+  }, [id])
 
   const allSources = messages
     .filter((m) => m.role === "assistant" && m.sources)
@@ -207,7 +216,7 @@ export default function ConversationDetailPage() {
                                 </button>
                                 {expandedSources.includes(msg.id) && (
                                   <div className="mt-2 space-y-1.5">
-                                    {msg.sources.map((src, si) => (
+                                    {msg.sources.map((src: any, si: number) => (
                                       <div
                                         key={si}
                                         className="rounded-lg border border-border bg-muted/50 px-3 py-2"

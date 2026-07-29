@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 export function FileUpload({
-  accept = '.txt,.md,.docx',
+  accept = '.txt,.md,.docx,.csv,.json,.html',
   multiple = true,
   maxSizeMB = 50,
   onFiles,
@@ -25,9 +25,11 @@ export function FileUpload({
       setDragging(false)
       const incoming = Array.from(e.dataTransfer.files)
       const valid = incoming.filter((f) => f.size <= maxSizeMB * 1024 * 1024)
-      const newFiles = valid.map((file) => ({ file, status: 'pending' as const }))
-      setFiles((prev) => [...prev, ...newFiles])
-      onFiles?.(valid)
+      setFiles((prev) => {
+        const next = [...prev, ...valid.map((file) => ({ file, status: 'pending' as const }))]
+        onFiles?.(next.map((f) => f.file))
+        return next
+      })
     },
     [maxSizeMB, onFiles],
   )
@@ -35,9 +37,11 @@ export function FileUpload({
   const handleInput = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const incoming = Array.from(e.target.files ?? [])
-      const newFiles = incoming.map((file) => ({ file, status: 'pending' as const }))
-      setFiles((prev) => [...prev, ...newFiles])
-      onFiles?.(incoming)
+      setFiles((prev) => {
+        const next = [...prev, ...incoming.map((file) => ({ file, status: 'pending' as const }))]
+        onFiles?.(next.map((f) => f.file))
+        return next
+      })
     },
     [onFiles],
   )
