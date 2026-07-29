@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { signIn } from 'next-auth/react'
 import { AuthShell } from '@/components/auth/auth-shell'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,11 +14,27 @@ import { GoogleIcon } from '@/components/auth/google-icon'
 export default function SignupPage() {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
 
-  function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
-    setTimeout(() => router.push('/onboarding'), 700)
+    setError('')
+    const form = e.currentTarget as HTMLFormElement
+    const data = {
+      name: (form.elements.namedItem('name') as HTMLInputElement)?.value || '',
+      email: (form.elements.namedItem('email') as HTMLInputElement)?.value || '',
+      password: (form.elements.namedItem('password') as HTMLInputElement)?.value || '',
+    }
+    const res = await fetch('/api/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+    if (!res.ok) {
+      const err = await res.json()
+      setError(err.error ?? 'Signup failed')
+      setLoading(false)
+      return
+    }
+    await signIn('credentials', { email: data.email, password: data.password, redirect: false })
+    router.push('/onboarding')
   }
 
   return (
@@ -43,6 +60,7 @@ export default function SignupPage() {
         <Separator className="flex-1" />
       </div>
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
+        {error && <p className="text-sm text-destructive">{error}</p>}
         <div className="grid gap-2">
           <Label htmlFor="name">Full name</Label>
           <Input id="name" placeholder="Alex Rivera" required />

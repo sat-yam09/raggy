@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import {
   Settings,
   Key,
@@ -49,7 +49,6 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog"
-import { apiKeys } from "@/lib/data"
 import { cn } from "@/lib/utils"
 
 type ApiKey = { id: string; name: string; key: string; created: string; lastUsed: string; usage: string }
@@ -61,7 +60,7 @@ export default function SettingsPage() {
   const [analyticsRetention, setAnalyticsRetention] = useState("1 year")
   const [showDeleteWorkspace, setShowDeleteWorkspace] = useState(false)
 
-  const [keys, setKeys] = useState<ApiKey[]>(apiKeys)
+  const [keys, setKeys] = useState<ApiKey[]>([])
   const [showGenerateKey, setShowGenerateKey] = useState(false)
   const [newKeyName, setNewKeyName] = useState("")
   const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null)
@@ -87,6 +86,12 @@ export default function SettingsPage() {
   const [inAppNewConversations, setInAppNewConversations] = useState(true)
   const [inAppMentions, setInAppMentions] = useState(true)
   const [inAppSystemAlerts, setInAppSystemAlerts] = useState(true)
+
+  useEffect(() => {
+    fetch("/api/settings/keys")
+      .then((r) => r.json())
+      .then((data) => setKeys(data.apiKeys ?? data.keys ?? data ?? []))
+  }, [])
 
   function handleGenerateKey() {
     if (!newKeyName.trim()) return

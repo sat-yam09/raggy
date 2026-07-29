@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import {
   Search,
@@ -34,7 +34,6 @@ import {
   TableCell,
 } from "@/components/ui/table"
 import { Dropdown, DropdownItem, DropdownSeparator } from "@/components/ui/dropdown"
-import { conversations } from "@/lib/data"
 import { cn } from "@/lib/utils"
 
 type StatusFilter = "all" | "resolved" | "unresolved" | "escalated"
@@ -69,6 +68,14 @@ export default function ConversationsPage() {
   const [dateFilter, setDateFilter] = useState<DateFilter>("all")
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [page, setPage] = useState(1)
+  const [conversations, setConversations] = useState<any[]>([])
+
+  useEffect(() => {
+    fetch("/api/conversations")
+      .then((r) => r.json())
+      .then(setConversations)
+      .catch(() => setConversations([]))
+  }, [])
 
   const filtered = conversations.filter((c) => {
     const matchesQuery =
@@ -227,7 +234,7 @@ export default function ConversationsPage() {
                         <Avatar className="size-8 bg-primary/10 text-primary text-[10px]">
                           {conv.user
                             .split(" ")
-                            .map((w) => w[0])
+                            .map((w: string) => w[0])
                             .join("")
                             .slice(0, 2)
                             .toUpperCase()}

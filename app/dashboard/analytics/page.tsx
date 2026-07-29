@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { MessageSquare, Users, CheckCircle, BookOpen, Clock, Zap, Coins, TrendingUp } from "lucide-react"
 import { PageHeader } from "@/components/dashboard/page-header"
 import { StatCard } from "@/components/dashboard/stat-card"
@@ -10,21 +10,35 @@ import { DonutChart } from "@/components/dashboard/donut-chart"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Select } from "@/components/ui/select"
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table"
-import {
-  conversationTrend,
-  tokenUsageTrend,
-  dailyCostTrend,
-  modelUsageData,
-  knowledgeUsageData,
-  topDocuments,
-  unansweredQuestions,
-} from "@/lib/data"
 import { cn } from "@/lib/utils"
-
-const avgCost = Math.round(dailyCostTrend.reduce((s, d) => s + d.value, 0) / dailyCostTrend.length)
 
 export default function AnalyticsPage() {
   const [dateRange, setDateRange] = useState("30d")
+  const [conversationTrend, setConversationTrend] = useState<{ label: string; value: number }[]>([])
+  const [tokenUsageTrend, setTokenUsageTrend] = useState<{ label: string; value: number }[]>([])
+  const [dailyCostTrend, setDailyCostTrend] = useState<{ label: string; value: number }[]>([])
+  const [modelUsageData, setModelUsageData] = useState<{ label: string; value: number }[]>([])
+  const [knowledgeUsageData, setKnowledgeUsageData] = useState<{ label: string; value: number }[]>([])
+  const [topDocuments, setTopDocuments] = useState<{ name: string; citations: number; conversations: number }[]>([])
+  const [unansweredQuestions, setUnansweredQuestions] = useState<{ question: string; count: number; botId: string }[]>([])
+
+  useEffect(() => {
+    fetch("/api/analytics")
+      .then((r) => r.json())
+      .then((data) => {
+        setConversationTrend(data.conversationTrend ?? [])
+        setTokenUsageTrend(data.tokenUsageTrend ?? [])
+        setDailyCostTrend(data.dailyCostTrend ?? [])
+        setModelUsageData(data.modelUsageData ?? [])
+        setKnowledgeUsageData(data.knowledgeUsageData ?? [])
+        setTopDocuments(data.topDocuments ?? [])
+        setUnansweredQuestions(data.unansweredQuestions ?? [])
+      })
+  }, [])
+
+  const avgCost = dailyCostTrend.length > 0
+    ? Math.round(dailyCostTrend.reduce((s, d) => s + d.value, 0) / dailyCostTrend.length)
+    : 0
 
   return (
     <div className="space-y-8">

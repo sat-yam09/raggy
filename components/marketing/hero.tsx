@@ -29,12 +29,12 @@ export function Hero() {
             hallucinations.
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <Button size="lg" nativeButton={false} render={<Link href="/signup" />} data-icon="inline-end">
-              Start building free
+            <Button size="lg" nativeButton={false} render={<Link href="/dashboard" />} data-icon="inline-end">
+              Enter Workspace
               <ArrowRight />
             </Button>
-            <Button size="lg" variant="outline" nativeButton={false} render={<Link href="/login" />}>
-              Live demo
+            <Button size="lg" variant="outline" nativeButton={false} render={<Link href="/dashboard/playground" />}>
+              Try Playground
             </Button>
           </div>
           <p className="text-sm text-muted-foreground">

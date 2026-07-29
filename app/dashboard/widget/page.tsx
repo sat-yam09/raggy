@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Palette, MessageSquare, Bot, Globe, Shield, Eye, X, Plus } from "lucide-react"
 import { PageHeader } from "@/components/dashboard/page-header"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -13,8 +13,21 @@ import { Switch } from "@/components/ui/switch"
 import { Separator } from "@/components/ui/separator"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
-import { widgetConfig } from "@/lib/data"
 import { cn } from "@/lib/utils"
+
+type WidgetConfig = {
+  welcomeMessage: string
+  suggestedQuestions: string[]
+  theme: string
+  position: string
+  launcherStyle: string
+  avatarUrl: string
+  width: number
+  height: number
+  borderRadius: number
+  allowedDomains: string[]
+  rateLimit: number
+}
 
 const colorOptions = [
   { id: "primary", label: "Primary", color: "hsl(262, 83%, 58%)" },
@@ -35,24 +48,89 @@ const launcherStyles = [
   { value: "icon-only", label: "Icon Only" },
 ]
 
+const defaultConfig: WidgetConfig = {
+  welcomeMessage: "Hi! I'm Raggy, your AI assistant. How can I help you today?",
+  suggestedQuestions: [
+    "How do I get started?",
+    "What pricing plans are available?",
+    "How do I contact support?",
+  ],
+  theme: "primary",
+  position: "bottom-right",
+  launcherStyle: "bubble",
+  avatarUrl: "",
+  width: 400,
+  height: 600,
+  borderRadius: 12,
+  allowedDomains: ["acme.com", "*.acme.com"],
+  rateLimit: 30,
+}
+
 export default function WidgetPage() {
-  const [welcomeMessage, setWelcomeMessage] = useState(widgetConfig.welcomeMessage)
-  const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>(widgetConfig.suggestedQuestions)
+  const [widgetConfig, setWidgetConfig] = useState<WidgetConfig>(defaultConfig)
   const [questionInput, setQuestionInput] = useState("")
-  const [theme, setTheme] = useState(widgetConfig.theme)
-  const [position, setPosition] = useState(widgetConfig.position)
-  const [launcherStyle, setLauncherStyle] = useState(widgetConfig.launcherStyle)
-  const [width, setWidth] = useState(widgetConfig.width)
-  const [height, setHeight] = useState(widgetConfig.height)
-  const [borderRadius, setBorderRadius] = useState(widgetConfig.borderRadius)
-  const [rateLimit, setRateLimit] = useState(widgetConfig.rateLimit)
   const [offlineMode, setOfflineMode] = useState(false)
   const [prefillUserInfo, setPrefillUserInfo] = useState(false)
   const [customCss, setCustomCss] = useState("")
-  const [allowedDomains, setAllowedDomains] = useState<string[]>(widgetConfig.allowedDomains)
   const [domainInput, setDomainInput] = useState("")
   const [dataRetention, setDataRetention] = useState("90 days")
   const [encryptTranscripts, setEncryptTranscripts] = useState(true)
+
+  useEffect(() => {
+    fetch("/api/chatbots")
+      .then((r) => r.json())
+      .then((data) => {
+        const bots = data.chatbots ?? data ?? []
+        const chatbotId = bots[0]?.id
+        if (chatbotId) {
+          return fetch("/api/widget?chatbotId=" + chatbotId)
+        }
+      })
+      .then((res) => res && res.json())
+      .then((data) => {
+        if (data) {
+          const cfg = data.widgetConfig ?? data
+          setWidgetConfig(cfg)
+        }
+      })
+  }, [])
+
+  const {
+    welcomeMessage: initialWelcomeMessage = defaultConfig.welcomeMessage,
+    suggestedQuestions: initialSuggestedQuestions = defaultConfig.suggestedQuestions,
+    theme: initialTheme = defaultConfig.theme,
+    position: initialPosition = defaultConfig.position,
+    launcherStyle: initialLauncherStyle = defaultConfig.launcherStyle,
+    width: initialWidth = defaultConfig.width,
+    height: initialHeight = defaultConfig.height,
+    borderRadius: initialBorderRadius = defaultConfig.borderRadius,
+    rateLimit: initialRateLimit = defaultConfig.rateLimit,
+    allowedDomains: initialAllowedDomains = defaultConfig.allowedDomains,
+  } = widgetConfig
+
+  const [welcomeMessage, setWelcomeMessage] = useState(initialWelcomeMessage)
+  const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>(initialSuggestedQuestions)
+  const [theme, setTheme] = useState(initialTheme)
+  const [position, setPosition] = useState(initialPosition)
+  const [launcherStyle, setLauncherStyle] = useState(initialLauncherStyle)
+  const [width, setWidth] = useState(initialWidth)
+  const [height, setHeight] = useState(initialHeight)
+  const [borderRadius, setBorderRadius] = useState(initialBorderRadius)
+  const [rateLimit, setRateLimit] = useState(initialRateLimit)
+  const [allowedDomains, setAllowedDomains] = useState<string[]>(initialAllowedDomains)
+
+  useEffect(() => {
+    setWelcomeMessage(widgetConfig.welcomeMessage)
+    setSuggestedQuestions(widgetConfig.suggestedQuestions)
+    setTheme(widgetConfig.theme)
+    setPosition(widgetConfig.position)
+    setLauncherStyle(widgetConfig.launcherStyle)
+    setWidth(widgetConfig.width)
+    setHeight(widgetConfig.height)
+    setBorderRadius(widgetConfig.borderRadius)
+    setRateLimit(widgetConfig.rateLimit)
+    setAllowedDomains(widgetConfig.allowedDomains)
+  }, [widgetConfig])
 
   const selectedColor = colorOptions.find((c) => c.id === theme)?.color ?? colorOptions[0].color
 
@@ -188,7 +266,6 @@ export default function WidgetPage() {
                             )}
                             style={{
                               backgroundColor: opt.color,
-                              ringColor: theme === opt.id ? opt.color : undefined,
                             }}
                             title={opt.label}
                           />
@@ -449,7 +526,7 @@ export default function WidgetPage() {
                   >
                     <div
                       className="flex items-center gap-2 px-3 py-2.5 text-white"
-                      style={{ backgroundColor: selectedColor, borderRadius: `${borderRadius}px ${borderRadius}px 0 0` }}
+                      style={{ backgroundColor: selectedColor, borderRadius: borderRadius + "px " + borderRadius + "px 0 0" }}
                     >
                       <div className="flex size-6 items-center justify-center rounded-full bg-white/20">
                         <Bot className="size-3.5" />

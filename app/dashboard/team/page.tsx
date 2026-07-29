@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Users, UserPlus, Mail, Shield, Crown, Eye, Edit, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -10,22 +10,19 @@ import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import { Avatar } from '@/components/ui/avatar'
-import { Separator } from '@/components/ui/separator'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table'
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { ConfirmDialog } from '@/components/dashboard/confirm-dialog'
 import { Dropdown, DropdownItem, DropdownSeparator } from '@/components/ui/dropdown'
-import { teamMembers } from '@/lib/data'
-import { cn } from '@/lib/utils'
 
-type Member = (typeof teamMembers)[number] & { lastActive?: string }
-
-const initialMembers: Member[] = [
-  { ...teamMembers[0], lastActive: 'Active now' },
-  { ...teamMembers[1], lastActive: '2h ago' },
-  { ...teamMembers[2], lastActive: '1d ago' },
-  { ...teamMembers[3], lastActive: 'Never' },
-]
+type Member = {
+  name: string
+  email: string
+  role: string
+  status: string
+  initials: string
+  lastActive?: string
+}
 
 const roleIcons: Record<string, React.ComponentType<{ className?: string }>> = {
   Owner: Crown,
@@ -48,36 +45,57 @@ const permissions = [
 ]
 
 export default function TeamPage() {
-  const [members, setMembers] = useState<Member[]>(initialMembers)
+  const [members, setMembers] = useState<Member[]>([])
   const [inviteOpen, setInviteOpen] = useState(false)
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRole, setInviteRole] = useState('Viewer')
-  const [removeId, setRemoveId] = useState<string | null>(null)
+  const [removeEmail, setRemoveEmail] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
 
-  function handleInvite() {
+  function loadTeam() {
+    fetch('/api/team')
+      .then((r) => r.json())
+      .then((data) => {
+        const fetched = data.teamMembers ?? data.members ?? data ?? []
+        setMembers(fetched)
+        setLoading(false)
+      })
+      .catch(() => setLoading(false))
+  }
+
+  useEffect(() => {
+    loadTeam()
+  }, [])
+
+  async function handleInvite() {
     if (!inviteEmail) return
-    const newMember: Member = {
-      name: inviteEmail.split('@')[0],
-      email: inviteEmail,
-      role: inviteRole,
-      status: 'Invited',
-      initials: inviteEmail.slice(0, 2).toUpperCase(),
-      lastActive: 'Never',
-    }
-    setMembers((prev) => [...prev, newMember])
+    await fetch('/api/team', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: inviteEmail, role: inviteRole }),
+    })
     setInviteEmail('')
     setInviteRole('Viewer')
     setInviteOpen(false)
+    loadTeam()
   }
 
-  function handleRemove() {
-    if (!removeId) return
-    setMembers((prev) => prev.filter((m) => m.email !== removeId))
-    setRemoveId(null)
+  async function handleRemove() {
+    if (!removeEmail) return
+    await fetch(`/api/team?email=${encodeURIComponent(removeEmail)}`, {
+      method: 'DELETE',
+    })
+    setRemoveEmail(null)
+    loadTeam()
   }
 
-  function handleChangeRole(email: string, newRole: string) {
-    setMembers((prev) => prev.map((m) => (m.email === email ? { ...m, role: newRole } : m)))
+  async function handleChangeRole(email: string, newRole: string) {
+    await fetch('/api/team', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, role: newRole }),
+    })
+    loadTeam()
   }
 
   return (
@@ -91,81 +109,85 @@ export default function TeamPage() {
 
       <Card>
         <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Member</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="hidden md:table-cell">Last Active</TableHead>
-                <TableHead className="w-12" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {members.map((m) => {
-                const RoleIcon = roleIcons[m.role] ?? Eye
-                return (
-                  <TableRow key={m.email}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="size-9 bg-primary text-primary-foreground">
-                          {m.initials}
-                        </Avatar>
-                        <div>
-                          <p className="text-sm font-medium">{m.name}</p>
-                          <p className="text-xs text-muted-foreground">{m.email}</p>
+          {loading ? (
+            <div className="p-8 text-center text-sm text-muted-foreground">Loading members...</div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Member</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="hidden md:table-cell">Last Active</TableHead>
+                  <TableHead className="w-12" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {members.map((m) => {
+                  const RoleIcon = roleIcons[m.role] ?? Eye
+                  return (
+                    <TableRow key={m.email}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar className="size-9 bg-primary text-primary-foreground">
+                            {m.initials}
+                          </Avatar>
+                          <div>
+                            <p className="text-sm font-medium">{m.name}</p>
+                            <p className="text-xs text-muted-foreground">{m.email}</p>
+                          </div>
                         </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="gap-1.5">
-                        <RoleIcon className="size-3" />
-                        {m.role}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={m.status === 'Active' ? 'success' : 'warning'}>
-                        {m.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
-                      {m.lastActive}
-                    </TableCell>
-                    <TableCell>
-                      {m.role !== 'Owner' && (
-                        <Dropdown
-                          trigger={
-                            <button className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted">
-                              <svg className="size-4" viewBox="0 0 16 16" fill="currentColor">
-                                <circle cx="8" cy="3" r="1.5" />
-                                <circle cx="8" cy="8" r="1.5" />
-                                <circle cx="8" cy="13" r="1.5" />
-                              </svg>
-                            </button>
-                          }
-                          className="w-40"
-                        >
-                          <DropdownItem onClick={() => handleChangeRole(m.email, 'Admin')}>
-                            <Shield className="size-4" /> Admin
-                          </DropdownItem>
-                          <DropdownItem onClick={() => handleChangeRole(m.email, 'Editor')}>
-                            <Edit className="size-4" /> Editor
-                          </DropdownItem>
-                          <DropdownItem onClick={() => handleChangeRole(m.email, 'Viewer')}>
-                            <Eye className="size-4" /> Viewer
-                          </DropdownItem>
-                          <DropdownSeparator />
-                          <DropdownItem destructive onClick={() => setRemoveId(m.email)}>
-                            <Trash2 className="size-4" /> Remove
-                          </DropdownItem>
-                        </Dropdown>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="gap-1.5">
+                          <RoleIcon className="size-3" />
+                          {m.role}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={m.status === 'Active' ? 'success' : 'secondary'}>
+                          {m.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
+                        {m.lastActive ? new Date(m.lastActive).toLocaleDateString() : 'Active now'}
+                      </TableCell>
+                      <TableCell>
+                        {m.role !== 'Owner' && (
+                          <Dropdown
+                            trigger={
+                              <div className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted cursor-pointer">
+                                <svg className="size-4" viewBox="0 0 16 16" fill="currentColor">
+                                  <circle cx="8" cy="3" r="1.5" />
+                                  <circle cx="8" cy="8" r="1.5" />
+                                  <circle cx="8" cy="13" r="1.5" />
+                                </svg>
+                              </div>
+                            }
+                            className="w-40"
+                          >
+                            <DropdownItem onClick={() => handleChangeRole(m.email, 'Admin')}>
+                              <Shield className="size-4" /> Admin
+                            </DropdownItem>
+                            <DropdownItem onClick={() => handleChangeRole(m.email, 'Editor')}>
+                              <Edit className="size-4" /> Editor
+                            </DropdownItem>
+                            <DropdownItem onClick={() => handleChangeRole(m.email, 'Viewer')}>
+                              <Eye className="size-4" /> Viewer
+                            </DropdownItem>
+                            <DropdownSeparator />
+                            <DropdownItem destructive onClick={() => setRemoveEmail(m.email)}>
+                              <Trash2 className="size-4" /> Remove
+                            </DropdownItem>
+                          </Dropdown>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
 
@@ -244,10 +266,10 @@ export default function TeamPage() {
       </Dialog>
 
       <ConfirmDialog
-        open={!!removeId}
-        onOpenChange={(o) => { if (!o) setRemoveId(null) }}
+        open={!!removeEmail}
+        onOpenChange={(o) => { if (!o) setRemoveEmail(null) }}
         title="Remove member"
-        description={`Are you sure you want to remove this member from the workspace? They will lose access immediately.`}
+        description="Are you sure you want to remove this member from the workspace? They will lose access immediately."
         confirmLabel="Remove"
         destructive
         onConfirm={handleRemove}

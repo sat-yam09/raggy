@@ -54,7 +54,7 @@ export function StatCard({
             )}
             {displayChange === 0
               ? '0%'
-              : `${displayChange > 0 ? '+' : ''}${displayChange}%`}
+              : `${Number(displayChange) > 0 ? '+' : ''}${displayChange}%`}
           </span>
         )}
         {hint && <span className="text-muted-foreground">{hint}</span>}

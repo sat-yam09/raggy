@@ -11,12 +11,15 @@ export function LineChart({
   height?: number
   color?: string
 }) {
+  if (!data || data.length < 2) {
+    return <div className={cn('flex items-center justify-center text-muted-foreground text-sm', className)} style={{ height }}>No data</div>
+  }
   const max = Math.max(...data.map((d) => d.value), 1)
   const width = 600
   const padding = 40
   const chartWidth = width - padding * 2
   const chartHeight = height - 40
-  const step = chartWidth / (data.length - 1 || 1)
+  const step = chartWidth / (data.length - 1)
 
   const points = data.map((d, i) => ({
     x: padding + i * step,

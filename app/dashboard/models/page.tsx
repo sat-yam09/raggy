@@ -32,46 +32,28 @@ import { cn } from "@/lib/utils"
 
 const providers = [
   {
+    id: "google",
+    name: "Google Gemini",
+    color: "bg-blue-600",
+    models: ["Gemini 2.0 Flash", "Gemini 1.5 Pro", "Gemini 1.5 Flash"],
+  },
+  {
     id: "openai",
     name: "OpenAI",
     color: "bg-emerald-600",
-    models: ["GPT-4o", "GPT-4o mini", "GPT-4 Turbo"],
+    models: ["GPT-4o", "GPT-4o mini"],
   },
   {
     id: "anthropic",
     name: "Anthropic",
     color: "bg-amber-600",
-    models: ["Claude 3.5 Sonnet", "Claude 3 Opus", "Claude 3 Haiku"],
-  },
-  {
-    id: "google",
-    name: "Google",
-    color: "bg-blue-600",
-    models: ["Gemini 1.5 Pro", "Gemini 1.5 Flash"],
-  },
-  {
-    id: "groq",
-    name: "Groq",
-    color: "bg-orange-600",
-    models: ["Llama 3.1 70B", "Mixtral 8x7B"],
-  },
-  {
-    id: "together",
-    name: "Together AI",
-    color: "bg-violet-600",
-    models: ["Llama 3.1 405B", "Mistral Large"],
-  },
-  {
-    id: "openrouter",
-    name: "OpenRouter",
-    color: "bg-cyan-600",
-    models: ["GPT-4o", "Claude 3.5 Sonnet", "Llama 3.1 70B", "Mixtral 8x7B"],
+    models: ["Claude 3.5 Sonnet"],
   },
 ]
 
 export default function ModelsPage() {
-  const [selectedProvider, setSelectedProvider] = useState("openai")
-  const [selectedModel, setSelectedModel] = useState("GPT-4o")
+  const [selectedProvider, setSelectedProvider] = useState("google")
+  const [selectedModel, setSelectedModel] = useState("Gemini 2.0 Flash")
 
   const [apiKey, setApiKey] = useState("")
   const [showApiKey, setShowApiKey] = useState(false)
